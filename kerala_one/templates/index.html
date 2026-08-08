@@ -1,0 +1,943 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kerala One — Citizen Super-Platform & Realtime Portal</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body>
+    <!-- Live Emergency Marquee Bar -->
+    <div class="top-marquee-bar">
+        <div class="marquee-content">
+            <span class="live-dot pulse"></span>
+            <strong>LIVE KERALA PULSE:</strong>
+            <span id="marquee-ticker-text">Welcome to Kerala One. System ready for citizen registration & live data loading.</span>
+        </div>
+        <div class="marquee-actions d-flex gap-2">
+            <button class="btn-sos-trigger" onclick="openModal('blood-modal')">
+                <i class="fa-solid fa-truck-medical"></i> <span>EMERGENCY SOS</span>
+            </button>
+            <button class="btn btn-sm btn-secondary" onclick="purgeMockData()" title="Purge mock data for clean start">
+                <i class="fa-solid fa-trash-can"></i> Flush All Mock Data
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Navigation Header -->
+    <header class="navbar">
+        <div class="nav-container">
+            <div class="brand">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-tree"></i>
+                </div>
+                <div class="brand-text">
+                    <h1>KERALA ONE</h1>
+                    <span class="sub-brand">Citizen Super-Platform</span>
+                </div>
+            </div>
+
+            <!-- Global Search Box -->
+            <div class="global-search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="globalSearch" placeholder="Search civic issues, homestays, plumbers, EV chargers..." oninput="handleGlobalSearch(this.value)">
+            </div>
+
+            <div class="header-right">
+                <!-- User Account Register / Profile Button -->
+                <button class="btn btn-primary" onclick="openModal('user-modal')">
+                    <i class="fa-solid fa-user-plus"></i> <span id="userAccountBtnText">Register / Login</span>
+                </button>
+
+                <!-- User Mode Selector -->
+                <div class="mode-toggle">
+                    <select id="userRoleSelect" onchange="switchUserRole(this.value)">
+                        <option value="citizen">👤 Citizen Mode</option>
+                        <option value="authority">🏛️ Officer Mode</option>
+                        <option value="tourist">🌴 Tourist Mode</option>
+                        <option value="provider">👷 Worker Mode</option>
+                    </select>
+                </div>
+
+                <div class="user-badge" id="userRoleBadge">
+                    <i class="fa-solid fa-user-shield"></i> <span id="badgeRoleText">Citizen Mode</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Super Platform Metrics Bar -->
+    <div class="metrics-bar">
+        <div class="metrics-container">
+            <div class="metric-card">
+                <div class="metric-icon civic-color"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                <div class="metric-info">
+                    <span class="metric-value" id="stat-complaints">{{ total_complaints }}</span>
+                    <span class="metric-label">Civic Reports</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon success-color"><i class="fa-solid fa-circle-check"></i></div>
+                <div class="metric-info">
+                    <span class="metric-value" id="stat-resolved">{{ resolved_complaints }}</span>
+                    <span class="metric-label">Resolved Issues</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon tourism-color"><i class="fa-solid fa-house-chimney-window"></i></div>
+                <div class="metric-info">
+                    <span class="metric-value" id="stat-homestays">{{ total_homestays }}</span>
+                    <span class="metric-label">Verified Stays</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon worker-color"><i class="fa-solid fa-user-gear"></i></div>
+                <div class="metric-info">
+                    <span class="metric-value" id="stat-workers">{{ total_workers }}</span>
+                    <span class="metric-label">Local Workers</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon health-color"><i class="fa-solid fa-heart-pulse"></i></div>
+                <div class="metric-info">
+                    <span class="metric-value" id="stat-sos">{{ active_sos }}</span>
+                    <span class="metric-label">Active Blood SOS</span>
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon facility-color"><i class="fa-solid fa-charging-station"></i></div>
+                <div class="metric-info">
+                    <span class="metric-value" id="stat-facilities">{{ total_facilities }}</span>
+                    <span class="metric-label">Public Facilities</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="super-tabs-nav">
+        <div class="tabs-container">
+            <button class="tab-btn active" onclick="switchTab('civic', this)">
+                <i class="fa-solid fa-road"></i> <span>1. Civic & Road Watch</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('tourism', this)">
+                <i class="fa-solid fa-umbrella-beach"></i> <span>2. Tourism & Homestays</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('services', this)">
+                <i class="fa-solid fa-toolbox"></i> <span>3. Local Services</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('health', this)">
+                <i class="fa-solid fa-hospital"></i> <span>4. Healthcare & Blood SOS</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('facilities', this)">
+                <i class="fa-solid fa-map-location-dot"></i> <span>5. Facilities & EV Map</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('jobs', this)">
+                <i class="fa-solid fa-briefcase"></i> <span>6. Jobs & Tutors</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('farmers', this)">
+                <i class="fa-solid fa-wheat-awn"></i> <span>7. Farmer Market</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('vault', this)">
+                <i class="fa-solid fa-vault"></i> <span>8. Document Vault</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Main Dashboard Body -->
+    <main class="dashboard-main">
+        <div class="container-fluid">
+            <div class="dashboard-layout">
+                
+                <div class="main-content-panel">
+                    
+                    <!-- TAB 1: CIVIC WATCH -->
+                    <section id="tab-civic" class="tab-content active">
+                        <div class="section-header">
+                            <div>
+                                <h2><i class="fa-solid fa-bullhorn text-accent"></i> Civic Problem Reporting & Tracking</h2>
+                                <p class="text-muted">Report potholes, streetlights, waste dumping, waterlogging with GPS & live tracking.</p>
+                            </div>
+                            <div class="header-actions">
+                                <button class="btn btn-primary" onclick="openModal('report-modal')">
+                                    <i class="fa-solid fa-camera"></i> Report New Problem
+                                </button>
+                                <select id="civicCategoryFilter" onchange="loadCivicReports()" class="form-select-sm">
+                                    <option value="">All Categories</option>
+                                    <option value="ROADS">🚧 Roads & Potholes</option>
+                                    <option value="LIGHTS">💡 Streetlights</option>
+                                    <option value="FLOOD">🌧️ Flooding & Drainage</option>
+                                    <option value="WASTE">🗑️ Waste Dumping</option>
+                                    <option value="WATER">🚰 Water Supply</option>
+                                    <option value="POWER">⚡ Electricity Hazard</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="reports-grid" id="civic-reports-container"></div>
+                    </section>
+
+                    <!-- TAB 2: TOURISM & HOMESTAYS -->
+                    <section id="tab-tourism" class="tab-content">
+                        <div class="section-header">
+                            <div>
+                                <h2><i class="fa-solid fa-compass text-tourism"></i> Kerala Tourism, Homestays & Backwaters</h2>
+                                <p class="text-muted">List and book verified local homestays, Alleppey houseboats & heritage stays.</p>
+                            </div>
+                            <div class="header-actions">
+                                <button class="btn btn-primary" onclick="openModal('homestay-modal')">
+                                    <i class="fa-solid fa-plus"></i> List Your Homestay / Stay
+                                </button>
+                                <select id="tourismSectorFilter" onchange="loadTourismListings()" class="form-select-sm">
+                                    <option value="">All Sectors</option>
+                                    <option value="HOMESTAY">🏠 Homestays</option>
+                                    <option value="HOUSEBOAT">🛶 Houseboats</option>
+                                    <option value="RESORT">⛰️ Hill Resorts</option>
+                                    <option value="EXPERIENCE">🚶 Tours & Experiences</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="tourism-grid" id="tourism-container"></div>
+                    </section>
+
+                    <!-- TAB 3: LOCAL SERVICES MARKETPLACE -->
+                    <section id="tab-services" class="tab-content">
+                        <div class="section-header">
+                            <div>
+                                <h2><i class="fa-solid fa-handshake text-worker"></i> Verified Local Services & Skilled Workers</h2>
+                                <p class="text-muted">Register as a service worker or hire coconut climbers, plumbers & home cooks.</p>
+                            </div>
+                            <div class="header-actions">
+                                <button class="btn btn-primary" onclick="openModal('worker-reg-modal')">
+                                    <i class="fa-solid fa-user-gear"></i> Register as Worker / Provider
+                                </button>
+                                <select id="workerCategoryFilter" onchange="loadServiceProviders()" class="form-select-sm">
+                                    <option value="">All Services</option>
+                                    <option value="COCONUT">🥥 Coconut Climbers</option>
+                                    <option value="PLUMBER">🔧 Plumbers</option>
+                                    <option value="ELECTRICIAN">⚡ Electricians</option>
+                                    <option value="HOME_COOK">🍲 Traditional Home Cooks</option>
+                                    <option value="SENIOR_CARE">👵 Senior Care Assistants</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="workers-grid" id="workers-container"></div>
+                    </section>
+
+                    <!-- TAB 4: HEALTHCARE & BLOOD SOS -->
+                    <section id="tab-health" class="tab-content">
+                        <div class="section-header">
+                            <div>
+                                <h2><i class="fa-solid fa-briefcase-medical text-health"></i> Healthcare Finder & Emergency Blood Network</h2>
+                                <p class="text-muted">Instant blood donor match, nearby hospitals, emergency SOS broadcasts.</p>
+                            </div>
+                            <div class="header-actions">
+                                <button class="btn btn-danger" onclick="openModal('blood-modal')">
+                                    <i class="fa-solid fa-droplet"></i> Post Blood SOS
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="blood-sos-banner">
+                            <div class="sos-icon"><i class="fa-solid fa-bell pulse"></i></div>
+                            <div class="sos-text">
+                                <h3>Realtime Emergency Blood Network Active</h3>
+                                <p>Verified donors receive instant alerts when SOS is broadcast.</p>
+                            </div>
+                        </div>
+
+                        <h3 class="subsection-title">Active Blood Requirements</h3>
+                        <div class="blood-grid" id="blood-container"></div>
+                    </section>
+
+                    <!-- TAB 5: PUBLIC FACILITIES & EV MAP -->
+                    <section id="tab-facilities" class="tab-content">
+                        <div class="section-header">
+                            <div>
+                                <h2><i class="fa-solid fa-map-pin text-facility"></i> Kerala Public Facilities & Utility Finder</h2>
+                                <p class="text-muted">Locate or register clean public toilets, fast EV charging stations & parking lots.</p>
+                            </div>
+                            <div class="header-actions">
+                                <button class="btn btn-primary" onclick="openModal('facility-modal')">
+                                    <i class="fa-solid fa-plus"></i> Register Facility / EV Charger
+                                </button>
+                                <select id="facilityTypeFilter" onchange="loadPublicFacilities()" class="form-select-sm">
+                                    <option value="">All Facilities</option>
+                                    <option value="EV_CHARGER">🔌 EV Chargers</option>
+                                    <option value="TOILET">🚻 Public Toilets</option>
+                                    <option value="PARKING">🅿️ Parking Lots</option>
+                                    <option value="POLICE">🚓 Police / SOS Patrol</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="facilities-grid" id="facilities-container"></div>
+                    </section>
+
+                    <!-- TAB 6: JOBS & TUTORS -->
+                    <section id="tab-jobs" class="tab-content">
+                        <div class="section-header">
+                            <div>
+                                <h2><i class="fa-solid fa-user-graduate text-accent"></i> Local Jobs & Home Tutor Marketplace</h2>
+                                <p class="text-muted">Post or find local employment, part-time work, skilled labor jobs & home tutors.</p>
+                            </div>
+                            <div class="header-actions">
+                                <button class="btn btn-primary" onclick="openModal('job-modal')">
+                                    <i class="fa-solid fa-plus"></i> Post Job / Opportunity
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="jobs-grid" id="jobs-container"></div>
+                    </section>
+
+                    <!-- TAB 7: FARMER MARKETPLACE -->
+                    <section id="tab-farmers" class="tab-content">
+                        <div class="section-header">
+                            <div>
+                                <h2><i class="fa-solid fa-seedling text-success"></i> Direct Farm Produce & Coconut Market</h2>
+                                <p class="text-muted">List or buy fresh coconuts, Wayanad spices, and organic fruits directly from farmers.</p>
+                            </div>
+                            <div class="header-actions">
+                                <button class="btn btn-success" onclick="openModal('farm-modal')">
+                                    <i class="fa-solid fa-plus"></i> List Farm Produce / Crop
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="farm-grid" id="farm-container"></div>
+                    </section>
+
+                    <!-- TAB 8: DOCUMENT VAULT -->
+                    <section id="tab-vault" class="tab-content">
+                        <div class="section-header">
+                            <div>
+                                <h2><i class="fa-solid fa-shield-halved text-warning"></i> Citizen Document Vault & Expiry Reminders</h2>
+                                <p class="text-muted">Track Driving License, Insurance, Pollution Certificates & Passports with automatic alerts.</p>
+                            </div>
+                            <div class="header-actions">
+                                <button class="btn btn-primary" onclick="openModal('doc-modal')">
+                                    <i class="fa-solid fa-file-shield"></i> Add Document
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="vault-grid" id="vault-container"></div>
+                    </section>
+
+                </div>
+
+                <!-- Right Sidebar: Interactive Leaflet Map + Activity Feed -->
+                <div class="side-panel">
+                    
+                    <!-- Leaflet Map Card -->
+                    <div class="card map-card">
+                        <div class="card-header flex-between">
+                            <span class="card-title"><i class="fa-solid fa-map-location text-accent"></i> Real-time Kerala Map</span>
+                            <span class="badge badge-live pulse">GPS Active</span>
+                        </div>
+                        <div class="card-body p-0">
+                            <div id="kerala-map"></div>
+                        </div>
+                        <div class="card-footer map-legend">
+                            <span class="legend-item"><span class="dot red"></span> Complaint</span>
+                            <span class="legend-item"><span class="dot green"></span> Homestay</span>
+                            <span class="legend-item"><span class="dot blue"></span> EV/Toilet</span>
+                            <span class="legend-item"><span class="dot crimson"></span> Blood SOS</span>
+                        </div>
+                    </div>
+
+                    <!-- Officer Control Panel -->
+                    <div class="card authority-panel-card" id="authorityControlBox" style="display:none;">
+                        <div class="card-header bg-authority text-white">
+                            <span><i class="fa-solid fa-user-shield"></i> Officer Command Panel</span>
+                        </div>
+                        <div class="card-body">
+                            <p class="small text-muted mb-2">Select a complaint to simulate officer status assignment and resolution proof upload.</p>
+                            <div class="form-group mb-2">
+                                <label class="small-label">Ticket Reference:</label>
+                                <select id="authorityTicketSelect" class="form-select-sm w-100"></select>
+                            </div>
+                            <div class="form-group mb-2">
+                                <label class="small-label">Change Status:</label>
+                                <select id="authorityStatusSelect" class="form-select-sm w-100">
+                                    <option value="IN_PROGRESS">⚙️ In Progress (Crew Assigned)</option>
+                                    <option value="RESOLVED">✅ Resolved (Attach Proof)</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-sm btn-primary w-100 mt-2" onclick="submitOfficerStatusUpdate()">
+                                <i class="fa-solid fa-check-double"></i> Update Ticket Status
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Activity Ticker Feed -->
+                    <div class="card feed-card">
+                        <div class="card-header flex-between">
+                            <span class="card-title"><i class="fa-solid fa-bolt text-warning"></i> Realtime Stream Feed</span>
+                            <span class="small text-muted" id="feed-update-time">Just now</span>
+                        </div>
+                        <div class="card-body feed-body" id="live-feed-container"></div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+        <div class="footer-container">
+            <div class="footer-brand">
+                <h3><i class="fa-solid fa-tree"></i> KERALA ONE</h3>
+                <p>Digital Citizen Infrastructure & Realtime Civic Portal.</p>
+            </div>
+            <div class="footer-links">
+                <span>Emergency: Police 112 | KSEB 1912 | KWA 1916 | Fire 101</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- MODAL 0: USER REGISTRATION / LOGIN -->
+    <div class="modal-overlay" id="user-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-user-plus text-accent"></i> Citizen & User Registration</h3>
+                <button class="modal-close" onclick="closeModal('user-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="userForm" onsubmit="submitUserRegistration(event)">
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" id="regFullName" class="form-control" placeholder="e.g. Anand Varma" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Email Address</label>
+                        <input type="email" id="regEmail" class="form-control" placeholder="name@example.com" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Phone Number</label>
+                            <input type="text" id="regPhone" class="form-control" placeholder="+91 98470 00000" required>
+                        </div>
+                        <div class="form-group col">
+                            <label>Primary Role</label>
+                            <select id="regRole" class="form-control" required>
+                                <option value="CITIZEN">👤 Citizen / Resident</option>
+                                <option value="OFFICER">🏛️ Government Officer</option>
+                                <option value="HOST">🌴 Tourism / Homestay Host</option>
+                                <option value="WORKER">👷 Service Worker / Professional</option>
+                                <option value="FARMER">🌾 Farmer / Agriculture Producer</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>District / Region</label>
+                        <input type="text" id="regDistrict" class="form-control" placeholder="e.g. Ernakulam / Trivandrum" required>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('user-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Register Account</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 1: REPORT CIVIC ISSUE -->
+    <div class="modal-overlay" id="report-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-camera text-accent"></i> Report Civic / Infrastructure Issue</h3>
+                <button class="modal-close" onclick="closeModal('report-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="reportForm" onsubmit="submitCivicReport(event)">
+                    <div class="form-group">
+                        <label>Category</label>
+                        <select id="reportCategory" class="form-control" required>
+                            <option value="ROADS">🚧 Roads & Potholes</option>
+                            <option value="LIGHTS">💡 Streetlight Failure</option>
+                            <option value="FLOOD">🌧️ Flooding & Drainage Block</option>
+                            <option value="WASTE">🗑️ Illegal Waste Dumping</option>
+                            <option value="WATER">🚰 Water Pipeline Leak</option>
+                            <option value="POWER">⚡ Electricity Hazard</option>
+                            <option value="ANIMALS">🐕 Stray Animal Issue</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Issue Title</label>
+                        <input type="text" id="reportTitle" class="form-control" placeholder="e.g. Deep Pothole on Bypass Junction" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea id="reportDescription" class="form-control" rows="3" placeholder="Provide details, landmarks, dangerous conditions..." required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Location Landmark / Address</label>
+                        <div class="input-with-btn">
+                            <input type="text" id="reportLocation" class="form-control" placeholder="e.g. MG Road, Near Metro Pillar 620, Kochi" required>
+                            <button type="button" class="btn btn-secondary" onclick="detectGPSLocation()">
+                                <i class="fa-solid fa-location-crosshairs"></i> Auto GPS
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Latitude</label>
+                            <input type="number" step="0.0001" id="reportLat" class="form-control" value="9.9312" required>
+                        </div>
+                        <div class="form-group col">
+                            <label>Longitude</label>
+                            <input type="number" step="0.0001" id="reportLng" class="form-control" value="76.2673" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Photo Evidence URL (Optional)</label>
+                        <input type="url" id="reportPhoto" class="form-control" placeholder="Image URL">
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('report-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Submit Ticket</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: LIST HOMESTAY / STAY -->
+    <div class="modal-overlay" id="homestay-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-house-chimney-window text-tourism"></i> List Your Homestay / Property</h3>
+                <button class="modal-close" onclick="closeModal('homestay-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="homestayForm" onsubmit="submitHomestayListing(event)">
+                    <div class="form-group">
+                        <label>Property Title</label>
+                        <input type="text" id="stayTitle" class="form-control" placeholder="e.g. Backwater Heritage Tharavadu Stay" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Sector</label>
+                            <select id="staySector" class="form-control" required>
+                                <option value="HOMESTAY">🏠 Traditional Homestay</option>
+                                <option value="HOUSEBOAT">🛶 Backwater Houseboat</option>
+                                <option value="RESORT">⛰️ Eco / Hill Resort</option>
+                                <option value="EXPERIENCE">🚶 Village Tour & Experience</option>
+                            </select>
+                        </div>
+                        <div class="form-group col">
+                            <label>Price Per Night (₹)</label>
+                            <input type="number" id="stayPrice" class="form-control" placeholder="2500" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Location & District</label>
+                        <input type="text" id="stayLocation" class="form-control" placeholder="e.g. Kumarakom, Kottayam" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Host Name</label>
+                            <input type="text" id="stayHostName" class="form-control" placeholder="Your Name" required>
+                        </div>
+                        <div class="form-group col">
+                            <label>Contact Phone</label>
+                            <input type="text" id="stayPhone" class="form-control" placeholder="+91 98470 00000" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Description & Amenities</label>
+                        <textarea id="stayDescription" class="form-control" rows="2" placeholder="Describe your property, breakfast, backwater view..." required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Photo URL (Optional)</label>
+                        <input type="url" id="stayPhoto" class="form-control" placeholder="Property Image URL">
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('homestay-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus"></i> List Stay</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: REGISTER AS SERVICE WORKER -->
+    <div class="modal-overlay" id="worker-reg-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-user-gear text-worker"></i> Register as Service Professional</h3>
+                <button class="modal-close" onclick="closeModal('worker-reg-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="workerRegForm" onsubmit="submitWorkerRegistration(event)">
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" id="workerName" class="form-control" placeholder="Full Name" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Category</label>
+                            <select id="workerCategory" class="form-control" required>
+                                <option value="COCONUT">🥥 Coconut Climber & Harvest</option>
+                                <option value="PLUMBER">🔧 Plumber</option>
+                                <option value="ELECTRICIAN">⚡ Electrician</option>
+                                <option value="HOME_COOK">🍲 Traditional Home Cook</option>
+                                <option value="SENIOR_CARE">👵 Senior Care Assistant</option>
+                                <option value="AC_TECH">❄️ AC / Appliance Repair</option>
+                            </select>
+                        </div>
+                        <div class="form-group col">
+                            <label>Hourly Rate (₹)</label>
+                            <input type="number" id="workerRate" class="form-control" placeholder="350" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Location / Region</label>
+                            <input type="text" id="workerLocation" class="form-control" placeholder="e.g. Aluva, Ernakulam" required>
+                        </div>
+                        <div class="form-group col">
+                            <label>Phone Number</label>
+                            <input type="text" id="workerPhone" class="form-control" placeholder="+91 98470 00000" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Brief Bio & Experience</label>
+                        <textarea id="workerBio" class="form-control" rows="2" placeholder="Experience details, safety harness equipment..." required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('worker-reg-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Register Worker Profile</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: EMERGENCY BLOOD SOS -->
+    <div class="modal-overlay" id="blood-modal">
+        <div class="modal-card">
+            <div class="modal-header bg-danger text-white">
+                <h3><i class="fa-solid fa-droplet"></i> Emergency Blood SOS Broadcast</h3>
+                <button class="modal-close text-white" onclick="closeModal('blood-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="bloodForm" onsubmit="submitBloodSOS(event)">
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Required Blood Group</label>
+                            <select id="bloodGroup" class="form-control" required>
+                                <option value="O+">O Positive (O+)</option>
+                                <option value="O-">O Negative (O-)</option>
+                                <option value="A+">A Positive (A+)</option>
+                                <option value="A-">A Negative (A-)</option>
+                                <option value="B+">B Positive (B+)</option>
+                                <option value="B-">B Negative (B-)</option>
+                                <option value="AB+">AB Positive (AB+)</option>
+                                <option value="AB-">AB Negative (AB-)</option>
+                            </select>
+                        </div>
+                        <div class="form-group col">
+                            <label>Units Needed</label>
+                            <input type="number" id="bloodUnits" class="form-control" value="2" min="1" max="10" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Patient Name & Hospital</label>
+                        <input type="text" id="bloodPatient" class="form-control" placeholder="Patient Name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Hospital Location</label>
+                        <input type="text" id="bloodHospital" class="form-control" placeholder="e.g. Government Medical College Hospital, Ernakulam" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Contact Person</label>
+                            <input type="text" id="bloodContactPerson" class="form-control" placeholder="Name" required>
+                        </div>
+                        <div class="form-group col">
+                            <label>Contact Phone</label>
+                            <input type="text" id="bloodContactPhone" class="form-control" placeholder="+91 94470 00000" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('blood-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-danger"><i class="fa-solid fa-bullhorn"></i> Broadcast Alert</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 5: REGISTER PUBLIC FACILITY -->
+    <div class="modal-overlay" id="facility-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-charging-station text-facility"></i> Register Public Facility / EV Charger</h3>
+                <button class="modal-close" onclick="closeModal('facility-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="facilityForm" onsubmit="submitFacilityRegistration(event)">
+                    <div class="form-group">
+                        <label>Facility Name</label>
+                        <input type="text" id="facName" class="form-control" placeholder="e.g. KSEB 60kW Fast EV Charger" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Type</label>
+                            <select id="facType" class="form-control" required>
+                                <option value="EV_CHARGER">🔌 EV Charging Station</option>
+                                <option value="TOILET">🚻 Public Toilet</option>
+                                <option value="PARKING">🅿️ Parking Lot</option>
+                                <option value="POLICE">🚓 Police Patrol Station</option>
+                            </select>
+                        </div>
+                        <div class="form-group col">
+                            <label>Fee Type</label>
+                            <input type="text" id="facFee" class="form-control" placeholder="e.g. Free or ₹18/kWh" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Address & District</label>
+                        <input type="text" id="facAddress" class="form-control" placeholder="e.g. Vytila Hub, Ernakulam" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Details & Amenities</label>
+                        <textarea id="facDetails" class="form-control" rows="2" placeholder="CCS2 Charger, 24x7 restroom access..." required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('facility-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Facility Pin</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 6: POST JOB -->
+    <div class="modal-overlay" id="job-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-briefcase text-accent"></i> Post Job / Opportunity</h3>
+                <button class="modal-close" onclick="closeModal('job-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="jobForm" onsubmit="submitJobPost(event)">
+                    <div class="form-group">
+                        <label>Job Title</label>
+                        <input type="text" id="jobTitle" class="form-control" placeholder="e.g. Homestay Manager" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Employer Name</label>
+                            <input type="text" id="jobCompany" class="form-control" placeholder="Company or Individual" required>
+                        </div>
+                        <div class="form-group col">
+                            <label>Salary Range</label>
+                            <input type="text" id="jobSalary" class="form-control" placeholder="₹20,000 - ₹30,000 / mo" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Location & Contact</label>
+                        <input type="text" id="jobLocation" class="form-control" placeholder="Location & Phone" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <textarea id="jobDesc" class="form-control" rows="2" placeholder="Requirements and work details..." required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('job-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Post Opportunity</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 7: LIST FARM PRODUCE -->
+    <div class="modal-overlay" id="farm-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-seedling text-success"></i> List Farm Produce / Crops</h3>
+                <button class="modal-close" onclick="closeModal('farm-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="farmForm" onsubmit="submitFarmProduce(event)">
+                    <div class="form-group">
+                        <label>Produce Name</label>
+                        <input type="text" id="farmName" class="form-control" placeholder="e.g. Fresh Tender Coconuts (Elaneer)" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Price Per Unit (₹)</label>
+                            <input type="number" id="farmPrice" class="form-control" placeholder="35" required>
+                        </div>
+                        <div class="form-group col">
+                            <label>Unit (kg/piece/bunch)</label>
+                            <input type="text" id="farmUnit" class="form-control" placeholder="piece" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Farmer Name</label>
+                            <input type="text" id="farmerName" class="form-control" placeholder="Your Name" required>
+                        </div>
+                        <div class="form-group col">
+                            <label>Contact Phone</label>
+                            <input type="text" id="farmerPhone" class="form-control" placeholder="+91 98470 00000" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Farm Location</label>
+                        <input type="text" id="farmLocation" class="form-control" placeholder="e.g. Aluva, Ernakulam" required>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('farm-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-success">List Crops Direct</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 8: BOOK TOURISM LISTING DRAWER -->
+    <div class="modal-overlay" id="book-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-hotel text-tourism"></i> Instant Stay / Experience Booking</h3>
+                <button class="modal-close" onclick="closeModal('book-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="bookForm" onsubmit="submitTourismBooking(event)">
+                    <input type="hidden" id="bookListingId">
+                    <div class="booking-summary-box mb-3">
+                        <h4 id="bookListingTitle">Property Stay</h4>
+                        <span class="text-accent fw-bold" id="bookListingPrice">₹2,500 / night</span>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Check-In Date</label>
+                            <input type="date" id="bookCheckIn" class="form-control" required>
+                        </div>
+                        <div class="form-group col">
+                            <label>Check-Out Date</label>
+                            <input type="date" id="bookCheckOut" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Guest Name</label>
+                        <input type="text" id="bookGuestName" class="form-control" placeholder="Your Name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Phone Number</label>
+                        <input type="text" id="bookGuestPhone" class="form-control" placeholder="+91 99999 00000" required>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('book-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-success"><i class="fa-solid fa-check"></i> Confirm Reservation</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 9: SERVICE WORKER REQUEST -->
+    <div class="modal-overlay" id="service-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-toolbox text-worker"></i> Book Local Worker / Service</h3>
+                <button class="modal-close" onclick="closeModal('service-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="serviceForm" onsubmit="submitWorkerRequest(event)">
+                    <input type="hidden" id="serviceProviderId">
+                    <div class="worker-summary-box mb-3">
+                        <h4 id="serviceProviderName">Service Professional</h4>
+                        <span class="badge badge-info" id="serviceProviderCat">Category</span>
+                    </div>
+                    <div class="form-group">
+                        <label>Your Name</label>
+                        <input type="text" id="serviceCustomerName" class="form-control" placeholder="Full Name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Contact Phone Number</label>
+                        <input type="text" id="serviceCustomerPhone" class="form-control" placeholder="+91 98470 00000" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Service Address / Landmark</label>
+                        <input type="text" id="serviceAddress" class="form-control" placeholder="House Name, Location" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Describe Task / Issue</label>
+                        <textarea id="serviceTask" class="form-control" rows="2" placeholder="Describe task..." required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('service-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Send Booking Request</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 10: DOCUMENT ADD VAULT -->
+    <div class="modal-overlay" id="doc-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-shield-halved text-warning"></i> Add Document to Vault</h3>
+                <button class="modal-close" onclick="closeModal('doc-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="docForm" onsubmit="submitDocument(event)">
+                    <div class="form-group">
+                        <label>Document Title</label>
+                        <input type="text" id="docTitle" class="form-control" placeholder="e.g. Car Insurance Policy" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Document Type</label>
+                        <select id="docType" class="form-control" required>
+                            <option value="Driving License">Driving License</option>
+                            <option value="Insurance">Vehicle / Health Insurance</option>
+                            <option value="Pollution Certificate">Pollution Certificate</option>
+                            <option value="Passport">Passport</option>
+                            <option value="Property Document">Property Deed / Tax</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Document / Registration Number</label>
+                        <input type="text" id="docNumber" class="form-control" placeholder="e.g. KL-07-2026-9811" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Expiry Date</label>
+                        <input type="date" id="docExpiry" class="form-control" required>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('doc-modal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save to Encrypted Vault</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="{% static 'js/app.js' %}"></script>
+</body>
+</html>
